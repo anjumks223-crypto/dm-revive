@@ -25,7 +25,7 @@ python dm_revive.py --demo
 
 ## Install
 
-You need Python 3.9 or newer. No extra packages are needed. Download
+You need Python 3.10 or newer. No extra packages are needed. Download
 `dm_revive.py`, or install the `dm-revive` command:
 
 ```
