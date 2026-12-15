@@ -1,0 +1,7 @@
+# Exports and results contain private messages.
+*.zip
+*.csv
+your_instagram_activity/
+messages/
+instagram-*/
+__pycache__/
