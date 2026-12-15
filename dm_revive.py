@@ -10,15 +10,19 @@ import csv
 import json
 import re
 import sys
+import tempfile
 import zipfile
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 THREAD_FILE = re.compile(r"(?:^|/)messages/inbox/([^/]+)/message_\d+\.json$")
+# Chats from people you don't follow land in message_requests.
+REQUEST_FILE = re.compile(
+    r"(?:^|/)messages/(?:inbox|message_requests)/([^/]+)/message_\d+\.json$")
 HTML_THREAD_FILE = re.compile(r"(?:^|/)messages/inbox/[^/]+/message_\d+\.html$")
 # Instagram stores reactions as messages. A heart is not a reply.
 REACTION = re.compile(r"^(Reacted .+ to your message|Liked a message)\s*$", re.DOTALL)
@@ -66,15 +70,16 @@ def iter_files(path: Path):
         raise ExportError(f"Not a folder or zip file: {path}")
 
 
-def load_threads(paths: list[Path]) -> list[dict]:
+def load_threads(paths: list[Path], requests: bool = False) -> list[dict]:
     """Merge message files into one record per conversation."""
     threads: dict[str, dict] = {}
     saw_html = False
+    wanted = REQUEST_FILE if requests else THREAD_FILE
     for path in paths:
         for name, read in iter_files(path):
             if HTML_THREAD_FILE.search(name):
                 saw_html = True
-            match = THREAD_FILE.search(name)
+            match = wanted.search(name)
             if not match:
                 continue
             try:
@@ -170,11 +175,35 @@ def write_csv(rows: list[Row], out: Path, preview: bool) -> None:
             writer.writerow([safe_cell(v) for v in values])
 
 
+def make_demo(folder: Path) -> Path:
+    """Write a made-up export so the tool can be tried without real data."""
+    now = datetime.now(timezone.utc)
+
+    def message(sender, days_ago, text):
+        stamp = int((now - timedelta(days=days_ago)).timestamp() * 1000)
+        return {"sender_name": sender, "timestamp_ms": stamp, "content": text}
+
+    chats = {
+        "Asha (sample)": [message("Asha (sample)", 30, "How much is the course?")],
+        "Ben (sample)": [message("Ben (sample)", 50, "Sounds good"),
+                         message("You (sample)", 45, "Here is the link")],
+        "Cara (sample)": [message("You (sample)", 60, "Thanks for the follow")],
+    }
+    path = folder / "demo.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for index, (name, messages) in enumerate(chats.items()):
+            archive.writestr(
+                f"your_instagram_activity/messages/inbox/{index}/message_1.json",
+                json.dumps({"title": name, "messages": messages, "participants":
+                            [{"name": "You (sample)"}, {"name": name}]}))
+    return path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="dm-revive",
         description="Find Instagram conversations that went quiet.")
-    parser.add_argument("export", nargs="+", type=Path,
+    parser.add_argument("export", nargs="*", type=Path,
                         help="export .zip file(s) or unzipped folder")
     parser.add_argument("--me", help="your name as shown in the export")
     parser.add_argument("--days", type=int, default=14,
@@ -183,16 +212,26 @@ def main(argv: list[str] | None = None) -> int:
                         help="CSV to write (default: quiet_conversations.csv)")
     parser.add_argument("--preview", action="store_true",
                         help="add the last message text to the CSV")
+    parser.add_argument("--include-requests", action="store_true",
+                        help="also read message requests")
+    parser.add_argument("--demo", action="store_true",
+                        help="try it on made-up data, no export needed")
     parser.add_argument("--version", action="version",
                         version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
+    if args.demo == bool(args.export):
+        parser.error("give your export file(s), or --demo on its own")
     # Piped Windows output can't encode emoji; replace them instead of crashing.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
 
     try:
-        threads = load_threads(args.export)
+        if args.demo:
+            with tempfile.TemporaryDirectory() as folder:
+                threads = load_threads([make_demo(Path(folder))])
+        else:
+            threads = load_threads(args.export, args.include_requests)
         me = args.me or guess_owner(threads)
         if not any(me in t["people"] for t in threads):
             raise ExportError(f'No conversation includes "{me}".')

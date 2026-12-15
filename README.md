@@ -1,5 +1,7 @@
 # dm-revive
 
+[![tests](https://github.com/anjumks223-crypto/dm-revive/actions/workflows/tests.yml/badge.svg)](https://github.com/anjumks223-crypto/dm-revive/actions/workflows/tests.yml)
+
 Find the Instagram conversations you let go quiet.
 
 `dm-revive` reads your own Instagram data export and writes a CSV of chats that
@@ -12,12 +14,25 @@ no network requests. It never sends messages.
 | `went_quiet` | You wrote last, and they had replied before. |
 | `never_replied` | You wrote and they never answered. |
 
-Group chats and message requests are skipped. Reactions such as "Liked a
+Group chats are skipped, and message requests are read only if you ask. Reactions such as "Liked a
 message" don't count as replies (English wording only).
 
-## Use it
+## Try it without your data
 
-You need Python 3 (tested on 3.12). No extra packages are needed.
+```
+python dm_revive.py --demo
+```
+
+## Install
+
+You need Python 3.9 or newer. No extra packages are needed. Download
+`dm_revive.py`, or install the `dm-revive` command:
+
+```
+pip install git+https://github.com/anjumks223-crypto/dm-revive
+```
+
+## Use it
 
 1. In Instagram's Accounts Center, request a download of your information.
    Choose **Messages** and the **JSON** format. Menu names change from time to
@@ -35,6 +50,8 @@ python dm_revive.py path/to/export.zip
 | `--me "Name"` | Your name in the export, if it can't be worked out |
 | `--out list.csv` | Where to save the CSV |
 | `--preview` | Add the last message text to the CSV |
+| `--include-requests` | Also read message requests |
+| `--demo` | Run on made-up data |
 
 If Instagram split your export into several zips, pass them all.
 
@@ -49,6 +66,10 @@ included `.gitignore` blocks zip and CSV files.
 Early version. The tests use made-up data that follows the export's structure.
 If your export fails to load, open an issue with the error message and the
 folder names only.
+
+## Contributing
+
+Bug reports and fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Tests
 

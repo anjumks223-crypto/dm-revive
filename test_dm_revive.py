@@ -118,6 +118,21 @@ class DmReviveTest(unittest.TestCase):
             env={**os.environ, "PYTHONIOENCODING": "cp1252"})
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_message_requests_are_opt_in(self):
+        path = self.tmp / "requests.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            for folder, other in (("inbox", "Asha"), ("message_requests", "Ben")):
+                archive.writestr(
+                    f"messages/{folder}/{other}/message_1.json",
+                    json.dumps(thread(other, [message(other, 30)])))
+        self.assertEqual(len(dm_revive.load_threads([path])), 1)
+        self.assertEqual(len(dm_revive.load_threads([path], requests=True)), 2)
+
+    def test_demo_runs_without_an_export(self):
+        out = self.tmp / "demo.csv"
+        self.assertEqual(dm_revive.main(["--demo", "--out", str(out)]), 0)
+        self.assertEqual(len(out.read_text("utf-8-sig").splitlines()), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

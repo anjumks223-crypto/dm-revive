@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dm-revive"
+version = "0.2.0"
+description = "Find the Instagram conversations you let go quiet, from your own data export."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Anjum Shajith" }]
+
+[project.scripts]
+dm-revive = "dm_revive:main"
+
+[tool.setuptools]
+py-modules = ["dm_revive"]
